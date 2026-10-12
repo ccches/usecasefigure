@@ -1,0 +1,20 @@
+{
+  "system": "智慧社区物业管理系统",
+  "layout": "both-sides",
+  "actors": [
+    { "name": "业主",       "side": "left"  },
+    { "name": "定时任务",   "side": "left"  },
+    { "name": "物业管理员", "side": "right" }
+  ],
+  "use_cases": [
+    { "name": "业主认证", "actors": ["业主"] },
+    { "name": "物业缴费", "actors": ["业主", "物业管理员"] },
+    { "name": "报事报修", "actors": ["业主", "物业管理员"] },
+    { "name": "访客通行", "actors": ["业主", "物业管理员"] },
+    { "name": "公告浏览", "actors": ["业主", "物业管理员"] },
+    { "name": "费用核算", "actors": ["物业管理员", "定时任务"] },
+    { "name": "设备巡检", "actors": ["物业管理员"] },
+    { "name": "经营统计", "actors": ["物业管理员"] }
+  ],
+  "relations": []
+}

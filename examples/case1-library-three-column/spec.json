@@ -1,0 +1,25 @@
+{
+  "system": "在线图书借阅平台",
+  "layout": "three-column",
+  "actors": [
+    { "name": "读者" },
+    { "name": "图书管理员" }
+  ],
+  "use_cases": [
+    { "name": "注册登录",           "actors": ["读者"] },
+    { "name": "检索书目",           "actors": ["读者"] },
+    { "name": "预约图书",           "actors": ["读者"] },
+    { "name": "借阅图书",           "actors": ["读者"] },
+    { "name": "归还图书",           "actors": ["读者"] },
+    { "name": "图书上架下架",       "actors": ["图书管理员"] },
+    { "name": "盘点馆藏",           "actors": ["图书管理员"] },
+    { "name": "处理超期罚款",       "actors": ["图书管理员"] }
+  ],
+  "relations": [
+    { "from": "预约图书",     "to": "校验预约条件",     "kind": "include" },
+    { "from": "借阅图书",     "to": "校验借阅限额",     "kind": "include" },
+    { "from": "盘点馆藏",     "to": "生成盘点差异表",   "kind": "include" },
+    { "from": "超期罚款缴纳", "to": "归还图书",         "kind": "extend" },
+    { "from": "免罚申诉",     "to": "处理超期罚款",     "kind": "extend" }
+  ]
+}
