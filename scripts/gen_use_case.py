@@ -6,16 +6,18 @@ gen_use_case.py —— UML 用例图生成器（纯 Python 标准库，零依赖
 把一份 JSON 描述变成符合中文文档排版惯例的矢量 SVG：
   · 参与者（火柴人）在系统边界之外，无灰色背景、无彩色填充
   · 用例一律椭圆；关联线实线无箭头；include / extend 虚线带箭头 + 《》标签
-  · 自动排版（主用例列 → 被包含/扩展用例列 → 参与者列），并自带五项自检 + 连线交叉提示
+  · 自动排版（主用例列 → 被包含/扩展用例列 → 参与者列），并自带六项自检 + 连线交叉提示
 
 用法：
   python gen_use_case.py spec.json -o out.svg
   python gen_use_case.py spec.json -o out.svg --layout both-sides
 
-五项自检不通过会以退出码 1 结束（SVG 已写出，是最后一次尝试的结果，别当成品交付）。
+六项自检不通过会以退出码 1 结束（SVG 已写出，是最后一次尝试的结果，别当成品交付）：
+  overlap / crossing / out / actor_gap / missing / label_cover
 连线交叉（line_cross）只报数、不判失败：UML 规范不禁止交叉，它只是可读性问题。
 """
 import argparse
+import html
 import json
 import math
 import os
@@ -162,13 +164,81 @@ def actor_hand(cx, cy, side='left'):
     return (cx + 16, cy - 16) if side == 'left' else (cx - 16, cy - 16)
 
 
-def label(svg, mx, my, s, fs=11, anchor='middle'):
-    """《include》/《extend》标签：白底衬只覆盖文字本身，不算彩色填充"""
-    w = text_w(s, fs) + 8
-    x0 = mx - w / 2 if anchor == 'middle' else (mx - 4 if anchor == 'start' else mx - w + 4)
+LABEL_FS = 11        # 《include》/《extend》标签字号
+
+
+def label_size(s, fs=LABEL_FS):
+    """标签外接盒尺寸（白底衬比文字略大一圈）"""
+    return text_w(s, fs) + 8.0, fs + 4.0
+
+
+def label(svg, cx, cy, s, fs=LABEL_FS):
+    """《include》/《extend》标签：(cx, cy) 是外接盒中心，白底衬只覆盖文字本身"""
+    w, h = label_size(s, fs)
     svg.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="white" stroke="none"/>'
-            % (x0, my - fs - 1, w, fs + 4))
-    svg.add(T(mx, my, s, fs, anchor=anchor))
+            % (cx - w / 2.0, cy - h / 2.0, w, h))
+    svg.add(T(cx, cy + fs * 0.36, s, fs))
+
+
+def _box_hits_seg(box, seg, step=2.0):
+    """轴对齐矩形是否压住一条线段（沿线段采样，步长 2px）"""
+    rx, ry, rw, rh = box
+    x1, y1, x2, y2 = seg
+    L = math.hypot(x2 - x1, y2 - y1)
+    n = max(2, int(L / step) + 1)
+    for i in range(n + 1):
+        t = i / n
+        x, y = x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
+        if rx <= x <= rx + rw and ry <= y <= ry + rh:
+            return True
+    return False
+
+
+def _box_hits_box(a, b, pad=2.0):
+    """两个轴对齐矩形是否相交（含 pad 外扩）"""
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    return not (ax + aw + pad < bx or bx + bw + pad < ax
+                or ay + ah + pad < by or by + bh + pad < ay)
+
+
+def place_label(p1, p2, s, avoid_segs, avoid_boxes, placed, W, H, fs=LABEL_FS):
+    """给关系标签找一个**不压任何连线 / 用例 / 边界框 / 其他标签**的位置
+
+    沿关系线的中段（t=0.5 优先）向两侧法向偏移，偏移量从「刚好离开自己那条线」起步，
+    逐级加大；先命中先返回。返回 (外接盒, 命中数)。命中数 > 0 说明没找到干净位置，
+    交给自检的 label_cover 报出来。
+    """
+    w, h = label_size(s, fs)
+    dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+    L = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / L, dx / L
+    # 陡线（竖向为主）标签放右侧，平线放上方 —— 与既有图的观感一致
+    pref = (1 if nx > 0 else -1) if abs(dy) >= abs(dx) else (1 if ny < 0 else -1)
+    sides = (pref, -pref)
+    half = abs(nx) * w / 2.0 + abs(ny) * h / 2.0
+    offs = (half + 6.0, half + 14.0, half + 24.0, half + 36.0)
+
+    def hits(box):
+        return ([sg for sg in avoid_segs if _box_hits_seg(box, sg)]
+                + [b for b in avoid_boxes if _box_hits_box(box, b)]
+                + [b for b in placed if _box_hits_box(box, b)])
+
+    first = None
+    for off in offs:
+        for t in (0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74):
+            for side in sides:
+                cx = p1[0] + dx * t + nx * off * side
+                cy = p1[1] + dy * t + ny * off * side
+                box = (cx - w / 2.0, cy - h / 2.0, w, h)
+                if box[0] < 4 or box[1] < 4 or box[0] + w > W - 4 or box[1] + h > H - 4:
+                    continue
+                bad = hits(box)
+                if not bad:
+                    return box, 0
+                if first is None:
+                    first = (box, len(bad))
+    return first if first else ((p1[0] + dx * 0.5 - w / 2.0, p1[1] + dy * 0.5 - h / 2.0, w, h), 1)
 
 
 # ---------------------------------------------------------------- 自检
@@ -192,18 +262,35 @@ def _seg_cross(a, b):
     return 1e-6 < t < 1 - 1e-6 and 1e-6 < u < 1 - 1e-6
 
 
-def _check(nodes, actors, segments, joined, expect_texts, canvas=None):
-    """六项自检，返回 dict。前五项为硬指标，line_cross 只作提示。"""
+def _check(nodes, actors, segments, joined, expect_texts, canvas=None, fs=14,
+           label_boxes=None, box_avoid=None):
+    """自检，返回 dict。硬指标：overlap / crossing / out / actor_gap / missing / label_cover；
+    line_cross 只作提示。
+
+    actors = [(x, y, 名字), ...] —— 名字用于算火柴人外接盒（文字宽度）。
+    label_boxes = [((x, y, w, h), 文字), ...] —— 关系标签的白底衬外接盒。
+    """
     names = list(nodes.keys())
 
     out = 0
+    out_detail = []
     if canvas:
         W, H, x0, y0, x1, y1 = canvas
         if x0 < 0 or y0 < 0 or x1 > W or y1 > H:
             out += 1
-        for n in nodes.values():
+            out_detail.append('系统边界框越出画布')
+        for nm, n in nodes.items():
             if n.cx - n.rx < 0 or n.cy - n.ry < 0 or n.cx + n.rx > W or n.cy + n.ry > H:
                 out += 1
+                out_detail.append('用例「%s」越出画布' % nm)
+        # 参与者同样不能出画布 —— 早期版本只查边界框与椭圆，
+        # 于是「用例少、参与者多」时火柴人被排到负 y、整个在画布外，自检却报 out=0。
+        for ax, ay, an in actors:
+            bx0, bx1, by0, by1 = actor_bounds(ax, ay, an, fs)
+            if bx0 < 0 or by0 < 0 or bx1 > W or by1 > H:
+                out += 1
+                out_detail.append('参与者「%s」越出画布（头顶 y=%.0f，底 y=%.0f，画布高 %.0f）'
+                                  % (an, by0, by1, H))
 
     overlap = 0
     for i in range(len(names)):
@@ -250,6 +337,19 @@ def _check(nodes, actors, segments, joined, expect_texts, canvas=None):
 
     missing = [t for t in expect_texts if t not in joined]
 
+    # 关系标签的白底衬不能压住任何连线 —— 压住了那条线就断一截，看着像图没画完。
+    label_cover = 0
+    label_cover_detail = []
+    for box, txt in (label_boxes or []):
+        for x1, y1, x2, y2, _allow, _side, desc in segments:
+            if _box_hits_seg(box, (x1, y1, x2, y2)):
+                label_cover += 1
+                label_cover_detail.append('标签「%s」压住了 %s' % (txt, desc))
+        for b in (box_avoid or []):
+            if _box_hits_box(box, b):
+                label_cover += 1
+                label_cover_detail.append('标签「%s」压住了用例/边界框' % txt)
+                break
     # 连线之间是否相交。UML 规范并不禁止交叉，因此这项只报数、不判失败；
     # 高发场景：同一侧有多个参与者，其中一个的目标用例区间被另一个完全包住。
     line_cross = 0
@@ -262,8 +362,9 @@ def _check(nodes, actors, segments, joined, expect_texts, canvas=None):
 
     return {'overlap': overlap, 'crossing': crossing, 'out': out,
             'actor_gap': actor_gap, 'missing': len(missing),
-            'line_cross': line_cross,
+            'label_cover': label_cover, 'line_cross': line_cross,
             '_missing_list': missing, '_crossing_list': cross_detail,
+            '_out_list': out_detail, '_label_cover_list': label_cover_detail,
             '_crossing_sides': cross_sides, '_line_cross_list': lc_detail}
 
 
@@ -367,7 +468,6 @@ def build(spec, opt, push_l=0.0, push_r=0.0):
         placed[e] = y
         prev = y
 
-    has_extras = bool(extras)
     ext_x = use_x + 365.0
     for e in extras:
         nodes[e].cx = ext_x
@@ -416,6 +516,22 @@ def build(spec, opt, push_l=0.0, push_r=0.0):
     if actor_pos:
         by1 = max(by1, max(y for _, y in actor_pos.values()) + 62)
 
+    # ---- 纵向兜底：参与者按 min_actor_gap 撑开后可能顶到画布上沿之外，
+    #      早期版本只兜了 by1（底边），by0（顶边）没有对应兜底，
+    #      于是「用例少、参与者多」时第一个火柴人整个落在画布外，自检还报 out=0。
+    #      这里把整张图（用例 + 参与者 + 边界框）整体下移到顶边留足 46px。
+    if actor_pos:
+        top_min = min([by0] + [actor_bounds(ax, ay, a, fs)[2]
+                               for a, (ax, ay) in actor_pos.items()])
+        if top_min < 46.0:
+            dy = 46.0 - top_min
+            for n in nodes.values():
+                n.cy += dy
+            for a in actor_pos:
+                actor_pos[a] = (actor_pos[a][0], actor_pos[a][1] + dy)
+            by0 += dy
+            by1 += dy
+
     content_x0 = min([rx0] + [actor_bounds(ax, ay, a, fs)[0]
                               for a, (ax, ay) in actor_pos.items()])
     content_x1 = max([rx1] + [actor_bounds(ax, ay, a, fs)[1]
@@ -451,33 +567,47 @@ def build(spec, opt, push_l=0.0, push_r=0.0):
             svg.add(line(hx, hy, px, py))
             segments.append((hx, hy, px, py, {name}, side, '%s→%s' % (a, name)))
 
-    # ---- 包含 / 扩展（虚线 + 箭头 + 《》标签） ----
+    # ---- 包含 / 扩展（虚线 + 箭头），标签稍后统一摆放 ----
+    rel_lines = []
     for src, dst, kind in relations:
         s, d = nodes[src], nodes[dst]
         p1 = edge_point(s, d.cx, d.cy)
         p2 = edge_point(d, s.cx, s.cy)
         svg.add(line(p1[0], p1[1], p2[0], p2[1], dash='7 5', marker=True))
-        mx, my = (p1[0] + p2[0]) / 2.0, (p1[1] + p2[1]) / 2.0
-        if abs(p2[1] - p1[1]) >= abs(p2[0] - p1[0]):
-            label(svg, mx + 8, my + 4, '《%s》' % kind, anchor='start')
-        else:
-            label(svg, mx, my - 9, '《%s》' % kind)
         segments.append((p1[0], p1[1], p2[0], p2[1], {src, dst}, None, '%s→%s' % (src, dst)))
+        rel_lines.append((p1, p2, '《%s》' % kind))
 
     for n in nodes.values():
         n.draw(svg)
     for a in actor_order:
         draw_actor(svg, actor_pos[a][0], actor_pos[a][1], a, fs)
 
+    # ---- 标签：所有连线画完后再摆，保证白底衬不压住任何一条线 ----
+    # 早期版本把标签钉在关系线中点、固定偏移，于是白底衬会盖住恰好从那里经过的
+    # 关联线（实测压住 71px），那条线看起来断了一截。
+    avoid_segs = [(s[0], s[1], s[2], s[3]) for s in segments]
+    avoid_segs += [(rx0, by0, rx1, by0), (rx1, by0, rx1, by1),
+                   (rx1, by1, rx0, by1), (rx0, by1, rx0, by0)]      # 边界框四条边
+    avoid_boxes = [(n.cx - n.rx, n.cy - n.ry, n.rx * 2, n.ry * 2) for n in nodes.values()]
+    label_boxes, placed = [], []
+    for p1, p2, txt in rel_lines:
+        box, _ = place_label(p1, p2, txt, avoid_segs, avoid_boxes, placed, W, H)
+        placed.append(box)
+        label_boxes.append((box, txt))
+        label(svg, box[0] + box[2] / 2.0, box[1] + box[3] / 2.0, txt)
+
     out = svg.save(opt.out)
 
-    joined = ''.join(re.findall(r'<text[^>]*>(.*?)</text>', open(out, encoding='utf-8').read()))
+    # 写入 SVG 时 & < > 被转义成实体，这里必须反转义后再匹配，否则含这些字符的
+    # 名称会被误报缺失（退出码 1，而图本身完全正确）。
+    joined = html.unescape(
+        ''.join(re.findall(r'<text[^>]*>(.*?)</text>', open(out, encoding='utf-8').read())))
     expect = [t for t in [title] if t]
     expect += [n.name for n in nodes.values()] + list(actor_order)
-    text = ''.join(re.findall(r'<text[^>]*>(.*?)</text>', joined)) or joined
-    actors_list = [(x, y) for _, (x, y) in actor_pos.items()]
-    rep = _check(nodes, actors_list, segments, text, expect,
-                 canvas=(W, H, rx0, by0, rx1, by1))
+    actors_list = [(x, y, a) for a, (x, y) in actor_pos.items()]
+    rep = _check(nodes, actors_list, segments, joined, expect,
+                 canvas=(W, H, rx0, by0, rx1, by1), fs=fs,
+                 label_boxes=label_boxes, box_avoid=avoid_boxes)
     return W, H, len(nodes), len(actor_order), rep
 
 
@@ -528,17 +658,23 @@ def main(argv=None):
                 push_r += step
         W, H, ncase, nactor, rep = build(spec, opt, push_l, push_r)
         ok = (rep['overlap'] == 0 and rep['crossing'] == 0 and rep['out'] == 0
-              and rep['actor_gap'] == 0 and rep['missing'] == 0)
+              and rep['actor_gap'] == 0 and rep['missing'] == 0
+              and rep['label_cover'] == 0)
         if ok:
             break
-    line = ('size=%dx%d cases=%d actors=%d overlap=%d crossing=%d out=%d actor_gap=%d missing=%d line_cross=%d'
+    line = ('size=%dx%d cases=%d actors=%d overlap=%d crossing=%d out=%d actor_gap=%d '
+            'missing=%d label_cover=%d line_cross=%d'
             % (W, H, ncase, nactor, rep['overlap'], rep['crossing'], rep['out'],
-               rep['actor_gap'], rep['missing'], rep['line_cross']))
+               rep['actor_gap'], rep['missing'], rep['label_cover'], rep['line_cross']))
     if push_l or push_r:
         line += ' push=(%.0f,%.0f)' % (push_l, push_r)
     print(line + ' -> %s' % ('OK' if ok else 'FAIL'))
     if not opt.quiet and rep['_missing_list']:
         print('  缺失文字：%s' % rep['_missing_list'])
+    if not opt.quiet and rep.get('_out_list'):
+        print('  越出画布：%s' % '；'.join(rep['_out_list']))
+    if not opt.quiet and rep.get('_label_cover_list'):
+        print('  标签压住连线：%s' % '；'.join(rep['_label_cover_list']))
     if not opt.quiet and rep['_crossing_list']:
         print('  连线穿过无关用例：%s' % '；'.join(rep['_crossing_list']))
     if not opt.quiet and rep['_line_cross_list']:

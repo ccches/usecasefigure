@@ -86,6 +86,13 @@ if (-not $noPng) {
     }
     if ($node -and $out) {
         Write-Output '== render PNG (optional) =='
+        # resvg is usually installed in the managed WorkBuddy node workspace.
+        # Honour an existing NODE_PATH; otherwise probe that location so PNG
+        # rendering works out of the box instead of silently skipping.
+        if (-not $env:NODE_PATH) {
+            $managed = Join-Path $env:USERPROFILE '.workbuddy\binaries\node\workspace\node_modules'
+            if (Test-Path -LiteralPath $managed) { $env:NODE_PATH = $managed }
+        }
         $pref2 = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
         & $node.Source (Join-Path $here 'render_svg2png.js') $out 2>&1 |

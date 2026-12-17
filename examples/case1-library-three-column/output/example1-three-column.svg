@@ -12,20 +12,10 @@
   <line x1="124.0" y1="546.7" x2="431.9" y2="662.0" stroke="black" stroke-width="1.4"/>
   <line x1="124.0" y1="546.7" x2="446.2" y2="747.0" stroke="black" stroke-width="1.4"/>
   <line x1="555.0" y1="328.0" x2="770.0" y2="328.0" stroke="black" stroke-width="1.4" stroke-dasharray="7 5" marker-end="url(#ar)"/>
-  <rect x="627.1" y="307.0" width="70.8" height="15.0" fill="white" stroke="none"/>
-  <text x="662.5" y="319.0" font-size="11" text-anchor="middle" font-weight="normal" fill="black">《include》</text>
   <line x1="555.0" y1="416.0" x2="770.0" y2="416.0" stroke="black" stroke-width="1.4" stroke-dasharray="7 5" marker-end="url(#ar)"/>
-  <rect x="627.1" y="395.0" width="70.8" height="15.0" fill="white" stroke="none"/>
-  <text x="662.5" y="407.0" font-size="11" text-anchor="middle" font-weight="normal" fill="black">《include》</text>
   <line x1="555.0" y1="680.0" x2="770.0" y2="680.0" stroke="black" stroke-width="1.4" stroke-dasharray="7 5" marker-end="url(#ar)"/>
-  <rect x="627.1" y="659.0" width="70.8" height="15.0" fill="white" stroke="none"/>
-  <text x="662.5" y="671.0" font-size="11" text-anchor="middle" font-weight="normal" fill="black">《include》</text>
   <line x1="770.0" y1="504.0" x2="555.0" y2="504.0" stroke="black" stroke-width="1.4" stroke-dasharray="7 5" marker-end="url(#ar)"/>
-  <rect x="630.0" y="483.0" width="65.0" height="15.0" fill="white" stroke="none"/>
-  <text x="662.5" y="495.0" font-size="11" text-anchor="middle" font-weight="normal" fill="black">《extend》</text>
   <line x1="770.0" y1="768.0" x2="555.0" y2="768.0" stroke="black" stroke-width="1.4" stroke-dasharray="7 5" marker-end="url(#ar)"/>
-  <rect x="630.0" y="747.0" width="65.0" height="15.0" fill="white" stroke="none"/>
-  <text x="662.5" y="759.0" font-size="11" text-anchor="middle" font-weight="normal" fill="black">《extend》</text>
   <ellipse cx="480.0" cy="152.0" rx="75.0" ry="23.5" fill="none" stroke="black" stroke-width="1.5"/>
   <text x="480.0" y="157.0" font-size="14" text-anchor="middle" font-weight="normal" fill="black">注册登录</text>
   <ellipse cx="480.0" cy="240.0" rx="75.0" ry="23.5" fill="none" stroke="black" stroke-width="1.5"/>
@@ -64,4 +54,14 @@
   <line x1="108.0" y1="566.7" x2="96.0" y2="592.7" stroke="black" stroke-width="1.4"/>
   <line x1="108.0" y1="566.7" x2="120.0" y2="592.7" stroke="black" stroke-width="1.4"/>
   <text x="108.0" y="612.7" font-size="14" text-anchor="middle" font-weight="normal" fill="black">图书管理员</text>
+  <rect x="627.1" y="307.0" width="70.8" height="15.0" fill="white" stroke="none"/>
+  <text x="662.5" y="318.5" font-size="11" text-anchor="middle" font-weight="normal" fill="black">《include》</text>
+  <rect x="627.1" y="395.0" width="70.8" height="15.0" fill="white" stroke="none"/>
+  <text x="662.5" y="406.5" font-size="11" text-anchor="middle" font-weight="normal" fill="black">《include》</text>
+  <rect x="627.1" y="659.0" width="70.8" height="15.0" fill="white" stroke="none"/>
+  <text x="662.5" y="670.5" font-size="11" text-anchor="middle" font-weight="normal" fill="black">《include》</text>
+  <rect x="630.0" y="483.0" width="65.0" height="15.0" fill="white" stroke="none"/>
+  <text x="662.5" y="494.5" font-size="11" text-anchor="middle" font-weight="normal" fill="black">《extend》</text>
+  <rect x="630.0" y="747.0" width="65.0" height="15.0" fill="white" stroke="none"/>
+  <text x="662.5" y="758.5" font-size="11" text-anchor="middle" font-weight="normal" fill="black">《extend》</text>
 </svg>
