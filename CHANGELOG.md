@@ -31,6 +31,8 @@
 - 新增第六项硬自检 `label_cover`：《include》/《extend》标签压住任何连线或用例即失败，并报出是哪个标签压住了哪条线。
   负向测试已验证（人为把标签盒放到线上 → `label_cover=1`；放到用例上 → `label_cover=2`）。
 - 自检行新增 `label_cover` 字段；`out` 越界时打印明细。
+- `SKILL.md` 补 YAML frontmatter（`name` / `description` / `agent_created`），此前只有正文、
+  作为 Agent Skill 挂载时无法被正确识别与触发。保持 UTF-8 无 BOM + LF。
 
 ### Verified
 - 两个官方案例重新生成：尺寸不变（均 `1046×917`），六项硬指标全 0（新增 `label_cover=0`），`line_cross=0`。
